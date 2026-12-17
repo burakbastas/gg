@@ -351,20 +351,25 @@ G.actions.slplay = () => {
 G.slideChord = slideChord;
 
 // ---------- arpej motoru (atölye ve şarkılar ortak) ----------
-const allPats = () => PATTERNS.concat(S.pats);
+const allPats = () => PATTERNS.concat(S.pats, USULP);
 const allProgs = () => PROGS.concat(S.progs);
 const patById = id => allPats().find(p => p.id === id) || PATTERNS[0];
 const toks = p => Array.isArray(p.steps) ? p.steps : p.steps.split(' ');
 function clickSteps(p) { const st = toks(p); return p.click || st.map((_, k) => k).filter(k => Math.abs(k * p.unit - Math.round(k * p.unit)) < 1e-6); }
+// bir ölçüde iki akor: 'E7-Am'
+const segs = b => String(b).split('-');
+const splitAt = p => p.split || Math.ceil(toks(p).length / 2);
+const cnB = b => segs(b).map(cn).join(' – '), cnBPlain = b => segs(b).map(G.cnPlain).join('–');
+const nextSeg = (bars, i) => { const a = segs(bars[i]); return a[1] || segs(bars[(i + 1) % bars.length])[0]; };
 let player = null;
 function stopPlayer() { if (player) { player.stop(); player = null; } G.playing = false; const b = $('#pplay'); if (b) b.textContent = '▶ Başla'; const sb = document.getElementById('sgp'); if (sb) sb.textContent = '▶ Başla'; }
 function playerHtml(bars, pat, bpm, opt) {
   opt = opt || {};
-  const c0 = gc(bars[0]);
+  const n0 = segs(bars[0])[0], n1 = nextSeg(bars, 0), c0 = gc(n0);
   const snd = S.arp.snd;
   const sb = (v, l) => `<button class="btn sm ${snd === v ? 'on' : 'ghost'}" data-a="psnd" data-v="${v}">${l}</button>`;
-  return `<div class="player"><div class="pchips" id="pchips">${bars.map((c, i) => `<button class="chip" id="pc${i}" data-a="ploop" data-i="${i}">${cn(c)}</button>`).join('')}</div><div class="muted lpinfo" id="plpi">Döngü için bir akora, sonra bitiş akoruna dokun.</div>
-<div class="pmain"><div class="pnow"><div class="muted">Şimdi</div><b id="pname">${cn(bars[0])}</b><div id="pdg">${c0 ? dg(c0, { cls: 'lg', use: patUse(c0, pat).strs }) + `<div class="pus">${patUse(c0, pat).h}</div>` : ''}</div></div><div class="pnext"><div class="muted">Sıradaki</div><b id="pnn">${cn(bars[1 % bars.length])}</b><div id="pndg">${(() => { const nc = gc(bars[1 % bars.length]); const u = patUse(nc, pat); return nc ? dg(nc, { use: u.strs }) + `<div class="pus">${u.h}</div>` : ''; })()}</div></div></div>
+  return `<div class="player"><div class="pchips" id="pchips">${bars.map((c, i) => `<button class="chip" id="pc${i}" data-a="ploop" data-i="${i}">${cnB(c)}</button>`).join('')}</div><div class="muted lpinfo" id="plpi">Döngü için bir akora, sonra bitiş akoruna dokun.</div>
+<div class="pmain"><div class="pnow"><div class="muted">Şimdi</div><b id="pname">${cn(n0)}</b><div id="pdg">${c0 ? dg(c0, { cls: 'lg', use: patUse(c0, pat).strs }) + `<div class="pus">${patUse(c0, pat).h}</div>` : ''}</div></div><div class="pnext"><div class="muted">Sıradaki</div><b id="pnn">${cn(n1)}</b><div id="pndg">${(() => { const nc = gc(n1); const u = patUse(nc, pat); return nc ? dg(nc, { use: u.strs }) + `<div class="pus">${u.h}</div>` : ''; })()}</div></div></div>
 <div class="ptok" id="ptok">${toks(pat).map((t, i) => `<span class="tok" id="tk${i}">${t}</span>`).join('')}</div>
 <div id="phint" class="hint">Hazır</div>
 <div class="row"><span>Tempo</span><b id="pbpmv">${bpm} bpm</b></div><input type="range" id="pbpm" min="40" max="140" value="${bpm}" aria-label="tempo">
@@ -406,13 +411,15 @@ function bindPlayer(bars, pat, bpmRef, shift) {
 }
 G.actions.pplay = () => {
   if (player && player.running) { stopPlayer(); return; }
-  const P = PSTATE; if (!P) return; const st = toks(P.pat), n = st.length, cs = clickSteps(P.pat);
+  const P = PSTATE; if (!P) return; const st = toks(P.pat), n = st.length, cs = clickSteps(P.pat), sp = splitAt(P.pat), grp = P.pat.grp;
   G.playing = true; $('#pplay').textContent = '■ Durdur'; { const sb = document.getElementById('sgp'); if (sb) sb.textContent = '■ Durdur'; }
-  let lastBar = -1;
+  let lastBar = -1, lastSeg = '';
   player = makeScheduler((i, t, api) => {
     const L = P.loop, off = L ? L[0] : 0, len = L ? L[1] - L[0] + 1 : P.bars.length;
     const bi = off + Math.floor(i / n) % len, k = i % n;
-    const c = gc(P.bars[bi]), nxtName = P.bars[off + (bi - off + 1) % len];
+    const sg = segs(P.bars[bi]), two = sg.length > 1, h2 = two && k >= sp ? 1 : 0, name = sg[h2];
+    const s0 = h2 ? sp : 0, s1 = two && !h2 ? sp : n; // bu akorun ölçüdeki adımları: s0 … s1-1
+    const c = gc(name), nxtName = two && !h2 ? sg[1] : segs(P.bars[off + (bi - off + 1) % len])[0];
     const mode = S.arp.snd; const hot = []; let extra = null;
     if (mode === 'click' && cs.includes(k)) Aud.click(t, k === 0);
     const play = (s, f, v) => { if (f >= 0) { if (mode === 'arp') Aud.pluck(M.OPEN[s] + f + P.shift, t, v); hot.push(s); } };
@@ -437,15 +444,18 @@ G.actions.pplay = () => {
         lastBar = bi;
         document.querySelectorAll('#pchips .chip').forEach((e, j) => e.classList.toggle('cur', j === bi));
         const cur = $('#pc' + bi); if (cur && P.bars.length > 8) cur.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
-        $('#pname').innerHTML = cn(P.bars[bi]); $('#pnn').innerHTML = cn(nxtName); G.stageSync(bi, nxtName);
+      }
+      if (bi + ':' + h2 !== lastSeg) {
+        lastSeg = bi + ':' + h2;
+        $('#pname').innerHTML = cn(name); $('#pnn').innerHTML = cn(nxtName); G.stageSync(bi, nxtName, name);
         const nc = gc(nxtName); const nu = patUse(nc, P.pat); $('#pndg').innerHTML = nc ? dg(nc, { use: nu.strs }) + `<div class="pus">${nu.h}</div>` : '';
       }
-      const prep = k >= n - Math.max(1, Math.round(n / 4));
+      const prep = k >= s1 - Math.max(1, Math.round((s1 - s0) / 4));
       const h = $('#phint'); h.classList.toggle('prep', prep);
-      h.textContent = prep ? `Hazırlan → ${G.cnPlain(nxtName)} (sol el şimdi geçsin)` : `Şimdi: ${G.cnPlain(P.bars[bi])}`;
+      h.textContent = prep ? `Hazırlan → ${G.cnPlain(nxtName)} (sol el şimdi geçsin)` : `Şimdi: ${G.cnPlain(name)}`;
     });
     return 60 / P.bpmRef.get() * P.pat.unit;
-  }, G.ci(() => 60 / P.bpmRef.get()));
+  }, G.ci(j => 60 / P.bpmRef.get() * (grp ? grp[j % grp.length] * P.pat.unit : 1)));
   player.start();
 };
 
@@ -478,7 +488,7 @@ G.actions.savepat = () => {
   const name = ($('#npn').value || '').trim() || 'Desenim', steps = CHM.parsePattern($('#nps').value);
   if (!steps) { $('#nperr').textContent = 'Geçersiz desen. Kullanılabilir: p P i m a c x . ve + ile birleşim (p+a).'; return; }
   S.pats.push({ id: 'u' + Date.now(), name, steps: steps.join(' '), unit: +$('#npu').value, tip: 'Kendi desenin: ' + steps.join(' '), custom: true });
-  S.arp.pat = allPats().length - 1; G.save(); G.actions.mclose(); G.rerender();
+  S.arp.pat = PATTERNS.length + S.pats.length - 1; G.save(); G.actions.mclose(); G.rerender();
 };
 G.actions.delpat = () => { const i = S.arp.pat - PATTERNS.length; if (i >= 0 && confirm('Bu deseni sil?')) { S.pats.splice(i, 1); S.arp.pat = 0; G.save(); G.rerender(); } };
 G.actions.newprog = () => G.modal(`<h3>Kendi akor dizin</h3><p class="muted">Akorları boşlukla yaz (her akor bir ölçü). Örnek: <code>Am F C G</code> · <code>Bm G D A</code></p><label>Akorlar<input id="nrc" placeholder="Am F C G" autocapitalize="off" autocomplete="off"></label><div id="nrerr" class="err"></div><button class="btn full" data-a="saveprog">Kaydet</button>`);
@@ -493,9 +503,9 @@ function parseBars(txt) {
   const bars = [], bad = [];
   String(txt || '').split(/[\s|,]+/).filter(Boolean).forEach(tok => {
     if (tok === '%') { if (bars.length) bars.push(bars[bars.length - 1]); return; }
-    const m = tok.match(/^(.+?)(?:\*(\d))?$/); const name = normName(m[1]); const rep = m[2] ? +m[2] : 1;
-    if (!gc(name)) { bad.push(m[1]); return; }
-    for (let i = 0; i < rep; i++) bars.push(gc(name).n);
+    const m = tok.match(/^(.+?)(?:\*(\d))?$/); const names = segs(m[1]).map(normName); const rep = m[2] ? +m[2] : 1;
+    if (names.length > 2 || names.some(x => !x || !gc(x))) { bad.push(m[1]); return; }
+    for (let i = 0; i < rep; i++) bars.push(names.map(x => gc(x).n).join('-'));
   });
   return { bars, bad };
 }
@@ -523,6 +533,7 @@ const TEMPL = [
   { id: 'k8', name: 'Eser · Passamezzo antico', txt: 'Am G Am E | C G Am E Am', pat: 'a2', bpm: 80, kapo: 0, ar: 1, note: 'Rönesans dans kalıbı (i–VII–i–V–III–VII–i–V–i).' },
   { id: 'k9', name: 'Eser · Greensleeves (anonim)', txt: 'Am G Am E | Am G Am E Am | C G Am E | C G Am E Am', pat: 'a2', bpm: 72, kapo: 0, ar: 1, note: '16. yüzyıl İngiliz halk ezgisi, 6/8.' },
   { id: 'k10', name: 'Eser · House of the Rising Sun (geleneksel)', txt: 'Am C D F | Am C E E | Am C D F | Am E Am E', pat: 'a2', bpm: 84, kapo: 0, ar: 1, note: 'Geleneksel Amerikan halk şarkısı; en bilinen 6/8 arpej eşliği.' },
+  { id: 'k11', name: 'Eser · Amân cânâ beni şâd et – Fehmi Tokay (Bûselik)', txt: 'Am C Dm E7-Am | Am C Dm E7-Am | E7-Am Am C Am-E7 | E7-Am Am C Am-E7 | Dm-G C Am-E7 E7 | Dm-G C Am-E7 E7-Am', pat: 'u1', bpm: 92, kapo: 0, ar: 1, note: 'Bûselik şarkı, usulü curcuna (10/8: 3+2+2+3). Sıra: saz 2 kez, ilk bölüm 2 kez, ikinci bölüm 2 kez (ilk bitiş Mi akorunda asılı kalır, ikincisi La’da karar eder). Akorlar ezgiye göre yazılmış bir eşlik önerisi; tempo yaklaşık.' },
   { id: 'bm1', name: 'Barış Manço · Gülpembe', txt: 'Em Am Em D G F Em | Am Em D G F Em | D Em D Em D Em D Em | Em Am Em D G F Em', pat: 'a3', bpm: 72, kapo: 0, bm: 1 },
   { id: 'bm2', name: 'Barış Manço · Dönence', txt: 'Em F Em F | Em F Em F Em*2', pat: 'a7', bpm: 64, kapo: 0, bm: 1 },
   { id: 'bm3', name: 'Barış Manço · Unutamadım', txt: 'Bm Em Bm Em Bm | Em D C Bm | Em D C Bm | Bm C Bm C Bm | D C Bm D C Bm | Em D C Bm', pat: 'a3', bpm: 70, kapo: 1, bm: 1, note: 'Orijinal ton Do minör; kapo 1 ile Si minör şekilleri.' },
@@ -539,10 +550,10 @@ G.initSongs = () => {
   G.save();
 };
 G.screens.songs = function () {
-  const row = s => { const r = parseBars(s.txt); return `<div class="song"><button class="sgo" data-a="go" data-s="song" data-p='${JSON.stringify({ id: s.id })}'><b>${esc(s.name.replace(/^(Şablon|Barış Manço|Eser) · /, ''))}</b><span class="muted">${r.bars.slice(0, 8).map(G.cnPlain).join(' ')}${r.bars.length > 8 ? ' …' : ''} · ${s.bpm} bpm${s.kapo ? ' · kapo ' + s.kapo : ''}</span></button><button class="btn sm ghost" data-a="go" data-s="songed" data-p='${JSON.stringify({ id: s.id })}' aria-label="düzenle">Düzenle</button></div>`; };
+  const row = s => { const r = parseBars(s.txt); return `<div class="song"><button class="sgo" data-a="go" data-s="song" data-p='${JSON.stringify({ id: s.id })}'><b>${esc(s.name.replace(/^(Şablon|Barış Manço|Eser) · /, ''))}</b><span class="muted">${r.bars.slice(0, 8).map(cnBPlain).join(' ')}${r.bars.length > 8 ? ' …' : ''} · ${s.bpm} bpm${s.kapo ? ' · kapo ' + s.kapo : ''}</span></button><button class="btn sm ghost" data-a="go" data-s="songed" data-p='${JSON.stringify({ id: s.id })}' aria-label="düzenle">Düzenle</button></div>`; };
   const mine = S.songs.filter(s => !s.ex && !s.bm && !s.ar), bm = S.songs.filter(s => s.bm), ex = S.songs.filter(s => s.ex), ar = S.songs.filter(s => s.ar);
   const sec = (t, arr, d) => arr.length ? `<h2 class="sec">${t}</h2>${d ? `<p class="muted">${d}</p>` : ''}<div class="songs lvgrid">${arr.map(row).join('')}</div>` : '';
-  return { t: 'Şarkılarım', cat: 'sarki', h: `<p class="muted">Çalmak istediğin şarkının akorlarını internetten bul, buraya yaz. Her akor bir ölçü; <code>Am*2</code> iki ölçü, <code>%</code> öncekini tekrarlar, <code>|</code> sadece okunurluk için.</p>
+  return { t: 'Şarkılarım', cat: 'sarki', h: `<p class="muted">Çalmak istediğin şarkının akorlarını internetten bul, buraya yaz. Her akor bir ölçü; <code>Am*2</code> iki ölçü, <code>E7-Am</code> bir ölçüde iki akor, <code>%</code> öncekini tekrarlar, <code>|</code> sadece okunurluk için.</p>
 <button class="btn" data-a="go" data-s="songed" data-p='{}'>+ Yeni şarkı</button>
 ${sec('Kendi şarkıların', mine)}${sec('Arpejle eserler', ar, 'Armonisi arpejle çalınan eserler: akorları bas, deseni çal, eser kendiliğinden ortaya çıkar.')}${sec('Barış Manço', bm, 'Akor sırası akorculuk.com ve guitartabsexplorer.com’dan; ölçü süreleri yaklaşık. Kulağınla kontrol edip düzenleyebilirsin. Bazılarında kapo ile kolay şekiller kullanıldı.')}${sec('Sık kullanılan dizilimler', ex, 'Pop’un en yaygın akor kalıpları. Bir şarkının akorları bunlardan birine benziyorsa onu temel alıp düzenle.')}` };
 };
@@ -581,7 +592,7 @@ function auStop() { if (AU) { try { AU.el.pause(); } catch (e) {} if (AU.url) UR
 const fmt = x => isFinite(x) ? `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}` : '–';
 G.screens.song = function (p) {
   const s = S.songs.find(x => x.id === p.id); const r0 = parseBars(s.txt); const P = patById(s.pat);
-  const bars = s.simp ? r0.bars.map(simpName) : r0.bars;
+  const bars = s.simp ? r0.bars.map(b => segs(b).map(simpName).join('-')) : r0.bars;
   const changed = r0.bars.some((b, i) => bars[i] !== b);
   return { t: s.name, cat: 'sarki', h: `${s.note ? `<p class="muted">${esc(s.note)}</p>` : ''}<div class="card">${playerHtml(bars, P, s.bpm, { kapo: s.kapo })}</div>
 <div class="row g"><button class="btn sm ${s.simp ? 'on' : 'ghost'}" data-a="ssimp" data-id="${s.id}" aria-pressed="${!!s.simp}">Basitleştir${s.simp && changed ? ' ✓' : ''}</button><button class="btn sm ghost" data-a="stage">Sahne görünümü</button><button class="btn sm ghost" data-a="go" data-s="songed" data-p='${JSON.stringify({ id: s.id })}'>Düzenle</button><span class="muted">Desen: ${esc(P.name)}</span></div>
@@ -628,12 +639,12 @@ function stageClose() { const o = document.getElementById('stage'); if (o) o.rem
 G.actions.stage = () => {
   const P = PSTATE; if (!P) return; stageClose();
   const o = document.createElement('div'); o.id = 'stage';
-  o.innerHTML = `<div class="sgtop"><b>${esc($('#ttl').textContent)}</b><button class="btn sm ghost" data-a="stagex">Kapat</button></div><div class="sgnow"><div><span>Şimdi</span><b id="sgn">${cn(P.bars[0])}</b></div><div><span>Sıradaki</span><b id="sgx">${cn(P.bars[1 % P.bars.length])}</b></div></div><div class="sggrid">${P.bars.map((c, i) => `<span id="sg${i}">${cn(c)}</span>`).join('')}</div><button class="btn big full" id="sgp" data-a="pplay">${player && player.running ? '■ Durdur' : '▶ Başla'}</button>`;
+  o.innerHTML = `<div class="sgtop"><b>${esc($('#ttl').textContent)}</b><button class="btn sm ghost" data-a="stagex">Kapat</button></div><div class="sgnow"><div><span>Şimdi</span><b id="sgn">${cn(segs(P.bars[0])[0])}</b></div><div><span>Sıradaki</span><b id="sgx">${cn(nextSeg(P.bars, 0))}</b></div></div><div class="sggrid">${P.bars.map((c, i) => `<span id="sg${i}">${cnB(c)}</span>`).join('')}</div><button class="btn big full" id="sgp" data-a="pplay">${player && player.running ? '■ Durdur' : '▶ Başla'}</button>`;
   document.body.appendChild(o); document.body.classList.add('staged');
   try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { wake = w; }).catch(() => {}); } catch (e) {}
 };
 G.actions.stagex = () => stageClose();
-G.stageSync = (bi, nxt) => { const o = document.getElementById('stage'); if (!o) return; o.querySelectorAll('.sggrid span').forEach((e, j) => e.classList.toggle('cur', j === bi)); const a = $('#sgn'), b = $('#sgx'); if (a) a.innerHTML = cn(PSTATE.bars[bi]); if (b) b.innerHTML = cn(nxt); const c = $('#sg' + bi); if (c) c.scrollIntoView({ block: 'nearest' }); const pb = $('#sgp'); if (pb) pb.textContent = player && player.running ? '■ Durdur' : '▶ Başla'; };
+G.stageSync = (bi, nxt, now) => { const o = document.getElementById('stage'); if (!o) return; o.querySelectorAll('.sggrid span').forEach((e, j) => e.classList.toggle('cur', j === bi)); const a = $('#sgn'), b = $('#sgx'); if (a) a.innerHTML = cn(now); if (b) b.innerHTML = cn(nxt); const c = $('#sg' + bi); if (c) c.scrollIntoView({ block: 'nearest' }); const pb = $('#sgp'); if (pb) pb.textContent = player && player.running ? '■ Durdur' : '▶ Başla'; };
 
 // ---------- barre ve tonlar ----------
 G.screens.tonlar = function (p) {
