@@ -22,6 +22,8 @@ const CHORDS = [
   C('Gmaj7', 'sev', [3, 2, 0, 0, 0, 2], [3, 2, 0, 0, 0, 1], [2, 0]),
   C('Fmaj7', 'sev', [-1, -1, 3, 2, 1, 0], [0, 0, 3, 2, 1, 0], [1, 3]),
   C('E7', 'sev', [0, 2, 0, 1, 0, 0], [0, 2, 0, 1, 0, 0]),
+  C('Amaj7', 'sev', [-1, 0, 2, 1, 2, 0], [0, 0, 2, 1, 3, 0], [0, 0]),
+  C('Emaj7', 'sev', [0, 2, 1, 1, 0, 0], [0, 3, 1, 2, 0, 0]),
   C('G7', 'sev', [3, 2, 0, 0, 0, 1], [3, 2, 0, 0, 0, 1], [2, 0]),
   C('D7', 'sev', [-1, -1, 0, 2, 1, 2], [0, 0, 0, 2, 1, 3], [1, 0]),
   C('A7', 'sev', [-1, 0, 2, 0, 2, 0], [0, 0, 2, 0, 3, 0], [0, 0]),
@@ -47,13 +49,23 @@ const SHAPES = {
     '': { rel: [0, 2, 2, 1, 0, 0], fg: [1, 3, 4, 2, 1, 1] },
     m: { rel: [0, 2, 2, 0, 0, 0], fg: [1, 3, 4, 1, 1, 1] },
     '7': { rel: [0, 2, 0, 1, 0, 0], fg: [1, 3, 1, 2, 1, 1] },
-    m7: { rel: [0, 2, 0, 0, 0, 0], fg: [1, 3, 1, 1, 1, 1] } },
+    m7: { rel: [0, 2, 0, 0, 0, 0], fg: [1, 3, 1, 1, 1, 1] },
+    maj7: { rel: [0, -1, 1, 1, 0, -1], fg: [1, 0, 3, 4, 2, 0] },
+    sus4: { rel: [0, 2, 2, 2, 0, 0], fg: [1, 2, 3, 4, 1, 1] },
+    dim: { rel: [0, 1, 2, 0, -1, -1], fg: [1, 2, 3, 1, 0, 0] } },
   A: { openPc: 9,
     '': { rel: [-1, 0, 2, 2, 2, 0], fg: [0, 1, 2, 3, 4, 1] },
     m: { rel: [-1, 0, 2, 2, 1, 0], fg: [0, 1, 3, 4, 2, 1] },
     '7': { rel: [-1, 0, 2, 0, 2, 0], fg: [0, 1, 3, 1, 4, 1] },
     m7: { rel: [-1, 0, 2, 0, 1, 0], fg: [0, 1, 3, 1, 2, 1] },
-    maj7: { rel: [-1, 0, 2, 1, 2, 0], fg: [0, 1, 3, 2, 4, 1] } }
+    maj7: { rel: [-1, 0, 2, 1, 2, 0], fg: [0, 1, 3, 2, 4, 1] },
+    sus4: { rel: [-1, 0, 2, 2, 3, 0], fg: [0, 1, 2, 3, 4, 1] },
+    dim: { rel: [-1, 0, 1, 2, 1, -1], fg: [0, 1, 2, 4, 3, 0] },
+    m7b5: { rel: [-1, 0, 1, 0, 1, -1], fg: [0, 1, 3, 2, 4, 0] } },
+  D: { openPc: 2,
+    sus2: { rel: [-1, -1, 0, 2, 3, 0], fg: [0, 0, 1, 3, 4, 1] },
+    dim: { rel: [-1, -1, 0, 1, 3, 1], fg: [0, 0, 1, 2, 4, 3] },
+    m7b5: { rel: [-1, -1, 0, 1, 1, 1], fg: [0, 0, 1, 2, 3, 4] } }
 };
 function barreFret(shape, rootPc) { return ((rootPc - SHAPES[shape].openPc) % 12 + 12) % 12; }
 function barreChord(shape, q, n, name) {
@@ -65,12 +77,12 @@ const GEN = {};
 function getChord(spec) {
   if (CH[spec]) return CH[spec];
   if (GEN[spec]) return GEN[spec];
-  const m = String(spec).match(/^([A-G][#b]?)(m7|maj7|m|7|)(?:\|([EA]))?$/);
+  const m = String(spec).match(/^([A-G][#b]?)(m7b5|m7|maj7|m|7|sus2|sus4|dim|)(?:\|([EAD]))?$/);
   if (!m) return null;
   const pc = M.pcOf(m[1]), q = m[2];
   let shape = m[3];
   if (!shape) {
-    const opts = ['E', 'A'].filter(s => SHAPES[s][q]).map(s => ({ s, n: barreFret(s, pc) })).filter(o => o.n > 0);
+    const opts = ['E', 'A', 'D'].filter(s => SHAPES[s][q]).map(s => ({ s, n: barreFret(s, pc) })).filter(o => o.n > 0 || q === 'dim' || q === 'm7b5');
     if (!opts.length) return null;
     opts.sort((a, b) => a.n - b.n); shape = opts[0].s;
   }
