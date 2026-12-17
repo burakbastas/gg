@@ -138,7 +138,7 @@ const Aud = {
 };
 
 // ileri okumalı zamanlayıcı: stepFn(i, t, api) -> bir sonraki adıma kadar saniye
-// opts.countIn: () => {n: vuruş sayısı, sec: vuruş süresi} — başlamadan önce sayım (ortak oynatıcı ayarı)
+// opts.countIn: () => {n: vuruş sayısı, sec: k. vuruşun süresi} — başlamadan önce sayım (ortak oynatıcı ayarı)
 function makeScheduler(stepFn, opts) {
   let timer = null, raf = null, next = 0, i = 0, queue = [], ci = 0;
   const api = {
@@ -152,7 +152,7 @@ function makeScheduler(stepFn, opts) {
       next = Aud.ctx.currentTime + 0.15;
       timer = setInterval(() => {
         while (next < Aud.ctx.currentTime + 0.12) {
-          if (i < ci) { const k = i, t = next; Aud.click(t, k === 0); api.at(t, () => G_cnt(k + 1, ci)); next += cfg.sec(); i++; continue; }
+          if (i < ci) { const k = i, t = next; Aud.click(t, k === 0); api.at(t, () => G_cnt(k + 1, ci)); next += cfg.sec(k); i++; continue; }
           if (i === ci && ci) { const t = next; api.at(t, () => G_cnt(0, ci)); }
           const dur = stepFn(i - ci, next, api); next += dur; i++;
         }

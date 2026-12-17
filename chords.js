@@ -248,6 +248,11 @@ const PATTERNS = [
   { id: 'r6', name: 'Ritim · bossa (p . c . c p . c)', steps: 'p . c . c p . c', unit: 0.5, tip: 'Bas ve akor ayrı: başparmak bası, i-m-a birlikte akoru çalar. Senkoplu bossa hissi.' },
 ];
 const TOKRE = /^([pPimacxDU.]\d?)(\+([pPimac]\d?))*$/;
+// usul desenleri: listede kullanıcının kendi desenlerinden sonra gelir ki kayıtlı desen sırası kaymasın
+// grp = usulün grupları (adım sayısıyla), split = ölçüde iki akor varsa ikincisinin girdiği adım
+const USULP = [
+  { id: 'u1', name: 'Curcuna 10/8 · p-i-m P-i P-i p-i-m', steps: 'p i m P i P i p i m', unit: 0.5, click: [0, 3, 5, 7], grp: [3, 2, 2, 3], split: 7, tip: 'Curcuna: 3+2+2+3. Başparmak her grubun başında çalar; 8. sekizlikte kök basa döner. Bir ölçüde iki akor varsa ikincisi 8. sekizlikte girer.' }
+];
 function parsePattern(txt) { const t = String(txt).trim().split(/\s+/).filter(Boolean); if (!t.length || t.length > 16) return null; return t.every(x => TOKRE.test(x)) ? t : null; }
 
 const PROGS = [
@@ -272,6 +277,6 @@ const PROGS = [
   { name: '12 ölçü blues (La): A7 ×4 – D7 ×2 – A7 ×2 – E7 – D7 – A7 – E7', ch: ['A7', 'A7', 'A7', 'A7', 'D7', 'D7', 'A7', 'A7', 'E7', 'D7', 'A7', 'E7'] }
 ];
 
-g.CHORDS = CHORDS; g.CH = CH; g.FAMS = FAMS; g.GROUPS = GROUPS; g.STAGES = STAGES; g.PATTERNS = PATTERNS; g.PROGS = PROGS;
+g.CHORDS = CHORDS; g.CH = CH; g.FAMS = FAMS; g.GROUPS = GROUPS; g.STAGES = STAGES; g.PATTERNS = PATTERNS; g.USULP = USULP; g.PROGS = PROGS;
 g.CHM = { set orient(v) { CHM_.orient = v; }, get orient() { return CHM_.orient; }, bassIdx, altBass, diagram, transition, marksFor, barreChord, barreFret, SHAPES, getChord, baseName, parsePattern };
 })(typeof window !== 'undefined' ? window : globalThis);
