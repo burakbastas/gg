@@ -1,8 +1,9 @@
 (function () {
 'use strict';
 const G = window.G = { screens: {}, actions: {}, tracks: {}, ui: { tseg: 'armoni' } };
-G.VERSION = 21;
+G.VERSION = 22;
 G.CHANGES = [
+  [22, '17 Aralık 2026', 'Şarkılara söz ekleyebilirsin: “Sözleri ekle”ye yapıştır, çalarken sözler akorlarla birlikte aksın; sahne görünümünde de görünür. “Amân cânâ beni şâd et”te heceler ölçülere kendiliğinden yerleşir, akor değişeceği hecenin üstünde yazar.'],
   [21, '17 Aralık 2026', 'Arpejle eserlere Fehmi Tokay’ın Bûselik şarkısı “Amân cânâ beni şâd et” akorlarıyla eklendi. Yeni curcuna (10/8) arpej deseni var; sayım da 3+2+2+3 sayıyor. Şarkılarda artık bir ölçüye iki akor yazılabiliyor: E7-Am.'],
   [20, '14 Kasım 2026', 'Klasikte yalnızca ücretsiz metotlar kaldı: Delcamp, This is Classical Guitar ve telifsiz klasik metotlar. This is Classical Guitar’ın 67 metot videosu ve videolu, notalı 33 parçası, telifsiz metotların notaları ve JustinGuitar’ın 7 seviyedeki 405 dersi artık uygulamanın içinde açılıyor; dışarıya giden bağlantı yok. Videolarda izlendi işareti, önceki ve sonraki ders, kaldığın yerden devam; parçalarda video ve nota yan yana, durum, tempo ve kayıt; her seviyeye teknikte karşılık gelen Delcamp alıştırmaları.'],
   [19, '14 Kasım 2026', 'Yeni düzen: 5 sekme (Bugün, Klasik, Pop, Teori, Araçlar), her bölümde alt sekmeler. Klasikte metot seçimi: Delcamp, This is Classical Guitar, Cornerstone, The Guitar School ve telifsiz klasik metotlar; Teknik ve Repertuvarım ayrı. Pop’a JustinGuitar kursu. Teori altında Armoni, Kulak, Klavye ve Makam. Yeni Stüdyo teması (koyu ve açık), IBM Plex yazı tipi ve trill işaretli yeni simge.'],

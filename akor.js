@@ -367,7 +367,7 @@ function playerHtml(bars, pat, bpm, opt) {
   const n0 = segs(bars[0])[0], n1 = nextSeg(bars, 0), c0 = gc(n0);
   const snd = S.arp.snd;
   const sb = (v, l) => `<button class="btn sm ${snd === v ? 'on' : 'ghost'}" data-a="psnd" data-v="${v}">${l}</button>`;
-  return `<div class="player"><div class="pchips" id="pchips">${bars.map((c, i) => `<button class="chip" id="pc${i}" data-a="ploop" data-i="${i}">${cnB(c)}</button>`).join('')}</div><div class="muted lpinfo" id="plpi">Döngü için bir akora, sonra bitiş akoruna dokun.</div>
+  return `<div class="player"><div class="pchips" id="pchips">${bars.map((c, i) => `<button class="chip" id="pc${i}" data-a="ploop" data-i="${i}">${cnB(c)}</button>`).join('')}</div><div class="muted lpinfo" id="plpi">Döngü için bir akora, sonra bitiş akoruna dokun.</div>${opt.ly || ''}
 <div class="pmain"><div class="pnow"><div class="muted">Şimdi</div><b id="pname">${cn(n0)}</b><div id="pdg">${c0 ? dg(c0, { cls: 'lg', use: patUse(c0, pat).strs }) + `<div class="pus">${patUse(c0, pat).h}</div>` : ''}</div></div><div class="pnext"><div class="muted">Sıradaki</div><b id="pnn">${cn(n1)}</b><div id="pndg">${(() => { const nc = gc(n1); const u = patUse(nc, pat); return nc ? dg(nc, { use: u.strs }) + `<div class="pus">${u.h}</div>` : ''; })()}</div></div></div>
 <div class="ptok" id="ptok">${toks(pat).map((t, i) => `<span class="tok" id="tk${i}">${t}</span>`).join('')}</div>
 <div id="phint" class="hint">Hazır</div>
@@ -404,7 +404,7 @@ G.actions.ploop = d => {
 };
 G.actions.psnd = d => { S.arp.snd = d.v; G.save(); document.querySelectorAll('[data-a=psnd]').forEach(b => { const on = b.dataset.v === d.v; b.classList.toggle('on', on); b.classList.toggle('ghost', !on); }); };
 function bindPlayer(bars, pat, bpmRef, shift) {
-  PSTATE = { bars, pat, bpmRef, shift: shift || 0, loop: null, lstep: 0 };
+  PSTATE = { bars, pat, bpmRef, shift: shift || 0, loop: null, lstep: 0, ly: null, lyv: 0, lyb: 0, turn: 0 };
   const r = $('#pbpm'); if (r) { r.oninput = () => { bpmRef.set(+r.value); $('#pbpmv').textContent = r.value + ' bpm'; }; r.onchange = () => G.save(); }
   G.onStop(stopPlayer);
 }
@@ -415,7 +415,7 @@ G.actions.pplay = () => {
   let lastBar = -1, lastSeg = '';
   player = makeScheduler((i, t, api) => {
     const L = P.loop, off = L ? L[0] : 0, len = L ? L[1] - L[0] + 1 : P.bars.length;
-    const bi = off + Math.floor(i / n) % len, k = i % n;
+    const turn = Math.floor(i / n / len), bi = off + Math.floor(i / n) % len, k = i % n;
     const sg = segs(P.bars[bi]), two = sg.length > 1, h2 = two && k >= sp ? 1 : 0, name = sg[h2];
     const s0 = h2 ? sp : 0, s1 = two && !h2 ? sp : n; // bu akorun ölçüdeki adımları: s0 … s1-1
     const c = gc(name), nxtName = two && !h2 ? sg[1] : segs(P.bars[off + (bi - off + 1) % len])[0];
@@ -449,6 +449,7 @@ G.actions.pplay = () => {
         $('#pname').innerHTML = cn(name); $('#pnn').innerHTML = cn(nxtName); G.stageSync(bi, nxtName, name);
         const nc = gc(nxtName); const nu = patUse(nc, P.pat); $('#pndg').innerHTML = nc ? dg(nc, { use: nu.strs }) + `<div class="pus">${nu.h}</div>` : '';
       }
+      lySync(turn, bi, k / n);
       const prep = k >= s1 - Math.max(1, Math.round((s1 - s0) / 4));
       const h = $('#phint'); h.classList.toggle('prep', prep);
       h.textContent = prep ? `Hazırlan → ${G.cnPlain(nxtName)} (sol el şimdi geçsin)` : `Şimdi: ${G.cnPlain(name)}`;
@@ -585,6 +586,92 @@ const IDB = {
   async del(k) { const d = await this.db(); return new Promise(ok => { const t = d.transaction('a', 'readwrite'); t.objectStore('a').delete(k); t.oncomplete = ok; }); }
 };
 G.IDB = IDB;
+// ---------- sözler (canlı) ----------
+// Söz metnini kullanıcı yazar (s.ly = { t, from, per }); depoda söz metni yok, yalnızca eserin kalıbı var.
+// at: kıtanın satırı → başladığı ölçü; sy: hecelerin ölçü içindeki yeri (0–1)
+const LYMAP = { k11: { bars: 24, lines: 4, len: 2, at: [[0, 8], [1, 10], [0, 12], [1, 14], [2, 16], [3, 18], [2, 20], [3, 22]], sy: [0.2, 0.3, 0.5, 0.7] } };
+// Türkçe hece: her ünlü bir hece, hemen önündeki ünsüz onunla gider
+function heceler(w) {
+  const V = /[aeıioöuüâîû]/i, L = /\p{L}/u, ch = [...w], cut = []; let first = true;
+  ch.forEach((c, i) => {
+    if (!V.test(c) && c !== 'İ') return; if (first) { first = false; return; }
+    let j = i - 1; while (j > 0 && !L.test(ch[j])) j--;
+    cut.push(V.test(ch[j]) || ch[j] === 'İ' ? i : j);
+  });
+  return [0].concat(cut).map((a, k) => ch.slice(a, k < cut.length ? cut[k] : ch.length).join(''));
+}
+const lyLines = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean).map(x => /^[-–—.]+$/.test(x) ? '' : x);
+const lyMap = (s, bars) => { const m = LYMAP[s.id]; return m && m.bars === bars.length ? m : null; };
+// turlar: her tur şarkının baştan sona bir çalınışı; satır = { b, len, t, cells }
+function lyPlan(s, bars, pat) {
+  const L = s.ly ? lyLines(s.ly.t) : []; if (!L.some(Boolean)) return null;
+  const m = lyMap(s, bars), N = bars.length; let at, len, per;
+  if (m) { at = m.at; len = m.len; per = m.lines; }
+  else { len = Math.max(1, s.ly.per || 2); const f = Math.min(N - 1, Math.max(0, (s.ly.from || 1) - 1)); at = []; for (let b = f; b < N; b += len) at.push([at.length, b]); per = at.length; }
+  const sp = splitAt(pat) / toks(pat).length, rounds = [];
+  for (let r = 0; r * per < L.length; r++) {
+    const rows = []; let b = 0;
+    const gap = to => { while (b < to) { const n = Math.min(4, to - b); rows.push({ b, len: n, t: '' }); b += n; } };
+    at.forEach(([li, b0]) => { const t = L[r * per + li]; if (!t) return; gap(b0); const n = Math.min(len, N - b0); rows.push({ b: b0, len: n, t, cells: m ? lyCells(t, b0, n, bars, m.sy, sp) : null }); b = b0 + n; });
+    gap(N); rounds.push(rows);
+  }
+  return { rounds, map: !!m };
+}
+// satırı hecelere ayır, ölçülere dağıt, akoru değiştiği hecenin üstüne yaz
+function lyCells(t, b0, n, bars, sy, sp) {
+  const H = []; t.split(/\s+/).forEach(w => heceler(w).forEach((x, i, a) => H.push({ x, end: i === a.length - 1 })));
+  const q = Math.ceil(H.length / n), out = [];
+  for (let j = 0; j < n; j++) {
+    const part = H.slice(j * q, (j + 1) * q), sg = segs(bars[b0 + j]); let given = -1;
+    part.forEach((h, i) => {
+      const p = part.length <= sy.length ? sy[Math.floor(i * sy.length / part.length)] : sy[0] + (1 - sy[0]) * i / part.length;
+      const g = sg.length > 1 && p >= sp - 1e-6 ? 1 : 0; const c = g > given ? sg.slice(given + 1, g + 1).map(G.cnPlain).join('–') : ''; given = Math.max(given, g);
+      out.push({ x: h.x, end: h.end, b: b0 + j, p, c });
+    });
+  }
+  let last = ''; out.forEach(h => { if (h.c && h.c === last) h.c = ''; else if (h.c) last = h.c.split('–').pop(); }); // süren akor yeniden yazılmaz
+  return out;
+}
+function lyRow(r, bars, cls) {
+  if (r.cells) return `<div class="lyr ${cls || ''}" data-b="${r.b}"><div class="lyt">${r.cells.map((h, i) => `<span class="lys${h.c && (r.cells[i + 1] || {}).c ? ' w' : ''}" data-b="${h.b}" data-p="${h.p}">${h.c ? `<i>${h.c}</i>` : ''}<span>${esc(h.x)}</span></span>${h.end ? ' ' : ''}`).join('')}</div></div>`;
+  const ch = bars.slice(r.b, r.b + r.len).map((c, i) => `<i class="lyc" data-b="${r.b + i}">${cnBPlain(c)}</i>`).join('');
+  return `<div class="lyr ${r.t ? '' : 'saz'} ${cls || ''}" data-b="${r.b}"><div class="lych">${ch}</div><div class="lyt">${r.t ? esc(r.t) : 'Saz'}</div></div>`;
+}
+const lyV = P => { const n = P.ly.rounds.length; return M.mod(P.lyv + (P.loop ? 0 : P.turn), n); };
+function lyDraw() {
+  const P = PSTATE; if (!P || !P.ly) return; const v = lyV(P), rows = P.ly.rounds[v], R = P.ly.rounds, bi = P.lyb;
+  const i = Math.max(0, rows.findIndex(r => bi >= r.b && bi < r.b + r.len));
+  let nx = rows[i + 1]; const L = P.loop;
+  if (L && (!nx || nx.b > L[1])) nx = rows.find(r => L[0] >= r.b && L[0] < r.b + r.len);
+  if (!nx) nx = R[(v + 1) % R.length][0];
+  const b = $('#lybox'); if (b) b.innerHTML = lyRow(rows[i], P.bars, 'now') + lyRow(nx, P.bars, 'nxt');
+  const s = $('#sgly'); if (s) { if (s.dataset.v !== String(v)) { s.dataset.v = v; s.innerHTML = rows.map(r => lyRow(r, P.bars)).join(''); } s.querySelectorAll('.lyr').forEach((e, j) => { e.classList.toggle('now', j === i); if (j === i) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); }); }
+  document.querySelectorAll('[data-a=lyv]').forEach(e => { e.classList.toggle('on', +e.dataset.v === v); e.classList.toggle('ghost', +e.dataset.v !== v); });
+  P.lykey = v + ':' + i;
+}
+function lySync(turn, bi, f) {
+  const P = PSTATE; if (!P || !P.ly) return; P.turn = turn; P.lyb = bi;
+  const v = lyV(P), i = P.ly.rounds[v].findIndex(r => bi >= r.b && bi < r.b + r.len);
+  if (P.lykey !== v + ':' + i) lyDraw();
+  document.querySelectorAll('#sgly .lyr:not(.now) .cur').forEach(e => e.classList.remove('cur'));
+  document.querySelectorAll('#lybox .now,#sgly .now').forEach(row => {
+    row.querySelectorAll('.lyc').forEach(e => e.classList.toggle('cur', +e.dataset.b === bi));
+    let cur = null; row.querySelectorAll('.lys').forEach(e => { e.classList.remove('cur'); if (+e.dataset.b < bi || (+e.dataset.b === bi && +e.dataset.p <= f + 1e-6)) cur = e; }); if (cur) cur.classList.add('cur');
+  });
+}
+G.actions.lyv = d => { const P = PSTATE; if (!P || !P.ly) return; P.lyv = +d.v - (P.loop ? 0 : P.turn); lyDraw(); };
+G.actions.lyed = d => {
+  const s = S.songs.find(x => x.id === d.id), ly = s.ly || {}, m = lyMap(s, parseBars(s.txt).bars);
+  G.modal(`<h3>Sözler</h3><p class="muted">${m ? `Sözleri yaz ya da yapıştır: her mısra bir satır, her kıta ${m.lines} satır. Tekrarları yazma; heceler ölçülere ve akorlara kendiliğinden yerleşir.` : 'Her satır aşağıda seçtiğin kadar ölçü sürer ve sırayla akar. Sözsüz yer için satıra yalnızca <code>-</code> yaz. Şarkı bitince kalan satırlar başa dönüldüğünde devam eder.'}</p>
+<label>Sözler<textarea id="lyt" rows="9" class="lyta" autocapitalize="off" spellcheck="false">${esc(ly.t || '')}</textarea></label>
+${m ? '' : `<div class="row3 ly2"><label>Sözler kaçıncı ölçüde başlıyor<input id="lyf" type="number" min="1" max="99" value="${ly.from || 1}"></label><label>Bir satır kaç ölçü<input id="lyp" type="number" min="1" max="8" value="${ly.per || 2}"></label></div>`}
+<p class="muted">Sözler yalnızca bu cihazda ve indirdiğin yedekte durur.</p><button class="btn full" data-a="lysave" data-id="${s.id}">Kaydet</button>`);
+};
+G.actions.lysave = d => {
+  const s = S.songs.find(x => x.id === d.id), t = $('#lyt').value.trim(), num = (id, a, b, df) => { const e = $(id); return e ? Math.max(a, Math.min(b, Math.round(+e.value) || df)) : null; };
+  if (!lyLines(t).some(Boolean)) delete s.ly; else { const o = { t }, f = num('#lyf', 1, 99, 1), p = num('#lyp', 1, 8, 2); if (f) o.from = f; if (p) o.per = p; s.ly = o; }
+  G.save(); G.actions.mclose(); G.rerender();
+};
 let AU = null; // { el, url, a, b }
 function auStop() { if (AU) { try { AU.el.pause(); } catch (e) {} if (AU.url) URL.revokeObjectURL(AU.url); } AU = null; }
 const fmt = x => isFinite(x) ? `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}` : '–';
@@ -592,12 +679,15 @@ G.screens.song = function (p) {
   const s = S.songs.find(x => x.id === p.id); const r0 = parseBars(s.txt); const P = patById(s.pat);
   const bars = s.simp ? r0.bars.map(b => segs(b).map(simpName).join('-')) : r0.bars;
   const changed = r0.bars.some((b, i) => bars[i] !== b);
-  return { t: s.name, cat: 'sarki', h: `${s.note ? `<p class="muted">${esc(s.note)}</p>` : ''}<div class="card">${playerHtml(bars, P, s.bpm, { kapo: s.kapo })}</div>
-<div class="row g"><button class="btn sm ${s.simp ? 'on' : 'ghost'}" data-a="ssimp" data-id="${s.id}" aria-pressed="${!!s.simp}">Basitleştir${s.simp && changed ? ' ✓' : ''}</button><button class="btn sm ghost" data-a="stage">Sahne görünümü</button><button class="btn sm ghost" data-a="go" data-s="songed" data-p='${JSON.stringify({ id: s.id })}'>Düzenle</button><span class="muted">Desen: ${esc(P.name)}</span></div>
+  const ly = lyPlan(s, bars, P), kt = ly && ly.map ? 'kıta' : 'tur';
+  const lyH = ly ? `<div class="lywrap">${ly.rounds.length > 1 ? `<div class="chips lyvs">${ly.rounds.map((_, i) => `<button class="btn sm ${i ? 'ghost' : 'on'}" data-a="lyv" data-v="${i}">${i + 1}. ${kt}</button>`).join('')}</div>` : ''}<div id="lybox"></div></div>` : '';
+  return { t: s.name, cat: 'sarki', h: `${s.note ? `<p class="muted">${esc(s.note)}</p>` : ''}<div class="card">${playerHtml(bars, P, s.bpm, { kapo: s.kapo, ly: lyH })}</div>
+<div class="row g"><button class="btn sm ${s.simp ? 'on' : 'ghost'}" data-a="ssimp" data-id="${s.id}" aria-pressed="${!!s.simp}">Basitleştir${s.simp && changed ? ' ✓' : ''}</button><button class="btn sm ${ly ? 'ghost' : ''}" data-a="lyed" data-id="${s.id}">${ly ? 'Sözleri düzenle' : '+ Sözleri ekle'}</button><button class="btn sm ghost" data-a="stage">Sahne görünümü</button><button class="btn sm ghost" data-a="go" data-s="songed" data-p='${JSON.stringify({ id: s.id })}'>Düzenle</button><span class="muted">Desen: ${esc(P.name)}</span></div>
 ${s.simp ? `<p class="muted">Basit hali: yedili, sus ve add akorlar üçlüye, slash akorlar köke indirildi.${changed ? '' : ' Bu şarkıda değişen akor yok.'}</p>` : ''}
 <div class="card" id="aucard"><h3>Kayıtla çalış</h3><p class="muted">Şarkının kendi ses dosyanı (mp3, m4a) bağla: yavaşlatıp döngüye alarak eşlik et. Dosya sadece bu cihazda saklanır.</p><div id="aubody"><p class="muted">Yükleniyor…</p></div><input type="file" id="auf" accept="audio/*" hidden></div>`,
     after: () => {
       bindPlayer(bars, P, { get: () => s.bpm, set: v => { s.bpm = v; } }, s.kapo || 0);
+      PSTATE.ly = ly; lyDraw();
       G.onStop(auStop); G.onStop(stageClose);
       const f = $('#auf'); f.onchange = async () => { const file = f.files[0]; if (!file) return; try { await IDB.put('song:' + s.id, file); s.au = file.name; G.save(); } catch (e) { alert('Dosya kaydedilemedi: ' + (e && e.message || 'tarayıcı izin vermedi')); } auLoad(s); };
       auLoad(s);
@@ -637,8 +727,8 @@ function stageClose() { const o = document.getElementById('stage'); if (o) o.rem
 G.actions.stage = () => {
   const P = PSTATE; if (!P) return; stageClose();
   const o = document.createElement('div'); o.id = 'stage';
-  o.innerHTML = `<div class="sgtop"><b>${esc($('#ttl').textContent)}</b><button class="btn sm ghost" data-a="stagex">Kapat</button></div><div class="sgnow"><div><span>Şimdi</span><b id="sgn">${cn(segs(P.bars[0])[0])}</b></div><div><span>Sıradaki</span><b id="sgx">${cn(nextSeg(P.bars, 0))}</b></div></div><div class="sggrid">${P.bars.map((c, i) => `<span id="sg${i}">${cnB(c)}</span>`).join('')}</div><button class="btn big full" id="sgp" data-a="pplay">${player && player.running ? '■ Durdur' : '▶ Başla'}</button>`;
-  document.body.appendChild(o); document.body.classList.add('staged');
+  o.innerHTML = `<div class="sgtop"><b>${esc($('#ttl').textContent)}</b><button class="btn sm ghost" data-a="stagex">Kapat</button></div><div class="sgnow"><div><span>Şimdi</span><b id="sgn">${cn(segs(P.bars[0])[0])}</b></div><div><span>Sıradaki</span><b id="sgx">${cn(nextSeg(P.bars, 0))}</b></div></div>${P.ly ? '<div class="sgly" id="sgly"></div>' : `<div class="sggrid">${P.bars.map((c, i) => `<span id="sg${i}">${cnB(c)}</span>`).join('')}</div>`}<button class="btn big full" id="sgp" data-a="pplay">${player && player.running ? '■ Durdur' : '▶ Başla'}</button>`;
+  document.body.appendChild(o); document.body.classList.add('staged'); lyDraw();
   try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { wake = w; }).catch(() => {}); } catch (e) {}
 };
 G.actions.stagex = () => stageClose();
