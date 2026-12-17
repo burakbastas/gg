@@ -1,8 +1,9 @@
 (function () {
 'use strict';
 const G = window.G = { screens: {}, actions: {}, tracks: {}, ui: { tseg: 'armoni' } };
-G.VERSION = 20;
+G.VERSION = 21;
 G.CHANGES = [
+  [21, '17 Aralık 2026', 'Yeni sayfa: Tüm akorlar (Pop → Akorlar). Majör ve minör akorların hepsi tek ekranda; yedili, sus ve eksik akorlar da her kökte var. Akorlara dokunarak kendi sıralamanı yap, sürükleyerek yerlerini değiştir, kaydet, arpejle ya da ritimle çal ve başka tona taşı.'],
   [20, '14 Kasım 2026', 'Klasikte yalnızca ücretsiz metotlar kaldı: Delcamp, This is Classical Guitar ve telifsiz klasik metotlar. This is Classical Guitar’ın 67 metot videosu ve videolu, notalı 33 parçası, telifsiz metotların notaları ve JustinGuitar’ın 7 seviyedeki 405 dersi artık uygulamanın içinde açılıyor; dışarıya giden bağlantı yok. Videolarda izlendi işareti, önceki ve sonraki ders, kaldığın yerden devam; parçalarda video ve nota yan yana, durum, tempo ve kayıt; her seviyeye teknikte karşılık gelen Delcamp alıştırmaları.'],
   [19, '14 Kasım 2026', 'Yeni düzen: 5 sekme (Bugün, Klasik, Pop, Teori, Araçlar), her bölümde alt sekmeler. Klasikte metot seçimi: Delcamp, This is Classical Guitar, Cornerstone, The Guitar School ve telifsiz klasik metotlar; Teknik ve Repertuvarım ayrı. Pop’a JustinGuitar kursu. Teori altında Armoni, Kulak, Klavye ve Makam. Yeni Stüdyo teması (koyu ve açık), IBM Plex yazı tipi ve trill işaretli yeni simge.'],
   [18, '10 Kasım 2026', 'Uygulama simgesi yüklemede de yeni logoyu gösteriyor; güncellemeler önbellekte takılmıyor.'],
@@ -28,12 +29,13 @@ const $ = s => document.querySelector(s);
 const pick = M.pick;
 
 // ---------- durum ----------
-function defState() { return { v: 2, set: { nt: 'both', theme: 'auto', dg: 'h', tone: 'smp' }, srs: {}, lv: {}, xp: 0, days: {}, pairs: {}, min1: {}, arp: { p: 0, pat: 0, bpm: 70, snd: 'arp' }, songs: null, pats: [], progs: [], seen: {}, flow: {}, slide: { best: {} }, giu: {}, ex: {}, exo: {}, yol: {} }; }
+function defState() { return { v: 2, set: { nt: 'both', theme: 'auto', dg: 'h', tone: 'smp' }, srs: {}, lv: {}, xp: 0, days: {}, pairs: {}, min1: {}, arp: { p: 0, pat: 0, bpm: 70, snd: 'arp' }, songs: null, pats: [], progs: [], seen: {}, flow: {}, slide: { best: {} }, giu: {}, ex: {}, exo: {}, yol: {}, sira: { list: [], taslak: null, gor: { tur: 'mm', dz: 'krom', ton: '', b: 0 } } }; }
 function migrate(s) {
   const d = defState(); if (!s || typeof s !== 'object') return d;
   for (const k in d) if (s[k] === undefined) s[k] = d[k];
   for (const k in d.set) if (s.set[k] === undefined) s.set[k] = d.set[k];
   for (const k in d.arp) if (s.arp[k] === undefined) s.arp[k] = d.arp[k];
+  for (const k in d.sira) if (s.sira[k] === undefined) s.sira[k] = d.sira[k];
   Object.keys(s.days).forEach(k => { if (!s.days[k].sub) s.days[k].sub = {}; });
   s.v = 2; return s;
 }

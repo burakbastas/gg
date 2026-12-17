@@ -11,7 +11,7 @@ Alt menüde 5 sekme var; her sekmenin içinde üstte alt sekmeler.
   - *Metotlar:* yalnızca ücretsiz olanlar. Delcamp (1–8. seviye, teknik ve repertuvar); This is Classical Guitar (Bradford Werner: metodun iki cildine eşlik eden 67 video ders ve 1–9. seviyede videolu, notalı 33 parça; her seviye teknikte Delcamp alıştırmalarıyla eşleşik); telifsiz klasik metotlar (Carulli, Carcassi, Sor, Aguado, Giuliani; IMSLP baskıları). Notalar ve videolar uygulamanın içinde açılır.
   - *Teknik:* Giuliani 120 arpej, sağ el ve sol el alıştırmaları.
   - *Repertuvarım:* tüm metotlardan çalıştığın ve öğrendiğin parçalar; tempo hedefi ve kendini kaydetme.
-- **Pop:** 1 yıllık eşlik yolu ve JustinGuitar kursu (1–7. seviye, 405 video ders modül modül, uygulamanın içinde oynar; her seviye uygulamadaki alıştırmalarla eşleşik); akor geçişleri, arpej atölyesi, barre ve tonlar; şarkılarım ve kulaktan çıkarma asistanı; akor kütüphanesi.
+- **Pop:** 1 yıllık eşlik yolu ve JustinGuitar kursu (1–7. seviye, 405 video ders modül modül, uygulamanın içinde oynar; her seviye uygulamadaki alıştırmalarla eşleşik); akor geçişleri, arpej atölyesi, barre ve tonlar; şarkılarım ve kulaktan çıkarma asistanı; tüm akorlar (24 majör ve minör akor tek ekranda, yedili/sus/eksik akorlar, tona göre işaretleme, kendi sıralamalarını yapıp kaydetme, çalma ve başka tona taşıma) ve akor kütüphanesi.
 - **Teori:** Armoni (konu anlatımlı seviyeler), Kulak, Klavye (sap ezberi, ısı haritası, akor şekli oyunları, Barre Bulucu), Makam (9 makam ve makam oyunları).
 - **Araçlar:** akort aleti ve metronom (aksak usuller, tempo antrenörü).
 

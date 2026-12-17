@@ -8,7 +8,8 @@ const dg = (c, o) => CHM.diagram(c, o);
 const gc = s => CHM.getChord(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const acc = s => s.replace(/#/g, '♯').replace(/b/g, '♭');
-const QN = { '': 'majör', m: 'minör', '7': 'dominant 7', maj7: 'majör 7', m7: 'minör 7', sus2: 'sus2', sus4: 'sus4', add9: 'add9' };
+const QN = { '': 'majör', m: 'minör', '7': 'dominant 7', maj7: 'majör 7', m7: 'minör 7', sus2: 'sus2', sus4: 'sus4', add9: 'add9', dim: 'eksik', m7b5: 'yarı eksik 7' };
+const SHN = { E: 'Mi', A: 'La', D: 'Re' };
 function chordLong(spec) { const n = CHM.baseName(spec); const p = M.chordParse(n); if (!p) return n; return `${M.TRN[p.root[0]]}${acc(p.root.slice(1))} ${QN[p.q] || p.q}${p.bass ? ', basta ' + M.TRN[p.bass[0]] + acc(p.bass.slice(1)) : ''}`; }
 const fretTxt = n => n === 0 ? 'açık' : n + '. perde';
 const MKEYS = ['A', 'E', 'B', 'F#', 'C#', 'G#', 'D', 'G', 'C', 'F', 'Bb'];
@@ -19,7 +20,7 @@ G.screens.pop = function () {
   const sg = ['yol', 'calis', 'sarki', 'akor'].includes(G.ui.pseg) ? G.ui.pseg : 'yol';
   const seg = G.segBar('pseg', sg, [['yol', 'Yol'], ['calis', 'Çalış'], ['sarki', 'Şarkılar'], ['akor', 'Akorlar']]);
   const card = (ic, t, d, attrs, x) => `<button class="menu ${x || ''}" ${attrs}><span class="pic">${G.icon(ic)}</span><span><b>${t}</b><span class="muted">${d}</span></span></button>`;
-  if (sg === 'akor') { const L = G.screens.lib(); return { t: 'Pop ve eşlik', cat: 'akor', h: seg + L.h, after: L.after }; }
+  if (sg === 'akor') { const L = G.screens.lib(), n = S.sira.list.length; return { t: 'Pop ve eşlik', cat: 'akor', h: seg + `<div class="menus akm">${card('sekil', 'Tüm akorlar', 'Majör ve minör akorların hepsi tek ekranda. Akorlara dokunarak kendi sıralamanı yap.', 'data-a="go" data-s="akorlar"', 'hl')}${card('sarki', 'Sıralamalarım', n ? `${n} kayıtlı sıralama: çal, düzenle, başka tona taşı.` : 'Kaydettiğin akor sıralamaları burada durur.', 'data-a="go" data-s="siralar"')}</div><h2 class="sec">Akor kütüphanesi</h2>` + L.h, after: L.after }; }
   let h = '';
   if (sg === 'yol') {
     const yd = Object.values(S.yol || {}).filter(Boolean).length;
@@ -49,7 +50,7 @@ let LF = 'all';
 G.screens.lib = function () {
   const fams = [['all', 'Tümü']].concat(FAMS, [['bar', 'Barre']]);
   const chips = fams.map(f => `<button class="chipb ${LF === f[0] ? 'on' : ''}" data-a="libf" data-v="${f[0]}">${f[1]}</button>`).join('');
-  const list = LF === 'bar' ? BARRES.map(gc) : CHORDS.filter(c => LF === 'all' || c.fam === LF);
+  const list = LF === 'bar' ? BARRES.map(gc) : CHORDS.filter(c => LF === 'all' || c.fam === LF).concat(LF === 'all' ? BARRES.map(gc) : []);
   const cards = list.map(c => `<button class="cc" data-a="chord" data-n="${c.n}">${dg(c)}<b>${cn(c.n)}</b></button>`).join('');
   return { t: 'Akor kütüphanesi', cat: 'akor', h: `<div class="search"><input id="cs" placeholder="Akor ara: F#m7, Bb, Cmaj7…" autocomplete="off" autocapitalize="off"><button class="btn sm" data-a="csearch">Göster</button></div>
 <div class="chips">${chips}</div><p class="muted">Turuncu halka = akorun kök (bas) notası. Sayı = parmak (1 işaret … 4 serçe).</p><div class="cgrid">${cards}</div>`,
@@ -59,19 +60,19 @@ G.actions.libf = d => { LF = d.v; G.rerender(); };
 function normName(s) { s = String(s).trim().replace(/♯/g, '#').replace(/♭/g, 'b').replace(/\s+/g, ''); if (!s) return s; return s[0].toUpperCase() + s.slice(1).replace(/^([#b]?)M(?!aj)/, '$1m').replace(/min/i, 'm'); }
 G.actions.csearch = () => {
   const v = normName(($('#cs') || {}).value || ''); if (!v) return;
-  const c = gc(v); if (c) G.actions.chord({ n: c.n }); else G.modal(`<h3>${esc(v)}</h3><p class="muted">Bu akor için şema üretemedim. Desteklenenler: majör, m, 7, m7, maj7 (her kökte barre), kütüphanedeki sus/add/slash akorlar.</p>`);
+  const c = gc(v); if (c) G.actions.chord({ n: c.n }); else G.modal(`<h3>${esc(v)}</h3><p class="muted">Bu akor için şema üretemedim. Desteklenenler: her kökte majör, m, 7, m7, maj7, sus2, sus4, dim ve m7b5; kütüphanedeki add ve slash akorlar.</p>`);
 };
 G.actions.chord = d => {
   const c = gc(d.n); const base = CHM.baseName(c.n); const p = M.chordParse(base);
-  const qual = (p.q === 'm' || p.q === 'm7') ? 'm' : (p.q === '' || p.q === '7' || p.q === 'maj7') ? '' : null;
+  const qual = (p.q === 'm' || p.q === 'm7') ? 'm' : (p.q === '' || p.q === '7' || p.q === 'maj7') ? '' : (p.q === 'dim' || p.q === 'm7b5') ? 'dim' : null;
   const fam = [];
   if (qual !== null && !p.bass) {
     const find = (dt) => dt.findIndex(x => { const xp = M.chordParse(x); return M.pcOf(xp.root) === M.pcOf(p.root) && xp.q === qual; });
     M.CIRC.forEach(k => { const i = find(M.diatonic(k, 'maj')); if (i >= 0) fam.push(`${nn(k)} majör: <b>${M.RMAJ[i]}</b>`); });
     MKEYS.forEach(k => { const i = find(M.diatonic(k, 'min')); if (i >= 0) fam.push(`${nn(k)} minör: <b>${M.RMIN[i]}</b>`); });
   }
-  const alts = ['E', 'A'].filter(s => CHM.SHAPES[s][p.q] && !p.bass).map(s => { const n = CHM.barreFret(s, M.pcOf(p.root)); const b = CHM.barreChord(s, p.q, n, base + '|' + s); return n > 0 && b.fr.join() !== c.fr.join() ? `<div>${dg(b)}<div class="muted">${s === 'E' ? 'Mi' : 'La'} şekli · ${fretTxt(n)}</div></div>` : ''; }).join('');
-  G.modal(`<div class="mhead"><div><h3>${cn(c.n)}</h3><div class="muted">${chordLong(c.n)}</div></div><div class="row"><button class="btn sm" data-a="play" data-n="${c.n}">▶ Çal</button><button class="btn sm ghost" data-a="playarp" data-n="${c.n}">▶ Arpej</button></div></div>
+  const alts = ['E', 'A', 'D'].filter(s => CHM.SHAPES[s][p.q] && !p.bass).map(s => { const n = CHM.barreFret(s, M.pcOf(p.root)); const b = CHM.barreChord(s, p.q, n, base + '|' + s); return n > 0 && b.fr.join() !== c.fr.join() ? `<div>${dg(b)}<div class="muted">${SHN[s]} şekli · ${fretTxt(n)}</div>${d.add ? `<button class="btn sm ghost" data-a="akekle" data-n="${base}|${s}">Sıraya ekle</button>` : ''}</div>` : ''; }).join('');
+  G.modal(`<div class="mhead"><div><h3>${cn(c.n)}</h3><div class="muted">${chordLong(c.n)}</div></div><div class="row"><button class="btn sm" data-a="play" data-n="${c.n}">▶ Çal</button><button class="btn sm ghost" data-a="playarp" data-n="${c.n}">▶ Arpej</button></div></div>${d.add ? `<button class="btn sm on" data-a="akekle" data-n="${c.n}" style="margin-top:8px">+ Sıraya ekle</button>` : ''}
 <div class="mbody"><div>${dg(c, { cls: 'lg' })}</div><div><p><b>Notalar:</b> ${M.chordSpelled(base).map(nn).join(' – ')}${p.bass ? ' · bas: ' + nn(p.bass) : ''}</p>${fam.length ? `<p><b>Hangi tonlarda geçer</b><br><span class="muted">${fam.join(' · ')}</span></p>` : ''}${alts ? `<p><b>Başka konumda</b></p><div class="pair">${alts}</div>` : ''}</div></div>`);
 };
 G.actions.play = d => { const c = gc(d.n); if (c && Aud.init()) Aud.strum(c.fr); };
@@ -499,6 +500,7 @@ function parseBars(txt) {
   return { bars, bad };
 }
 G.parseBars = parseBars;
+G.arp = { playerHtml, bindPlayer, allPats, patById, stageClose, esc, chordLong, fretTxt, SHN }; // pano.js de kullanır
 const TEMPL = [
   { id: 's1', name: 'Şablon · Slow pop (vi–IV–I–V)', txt: 'Am F C G | Am F C G | Dm F C G*2', pat: 'a7', bpm: 62, kapo: 0, ex: 1 },
   { id: 's2', name: 'Şablon · Nihavent balad (La, 6/8)', txt: 'Am Dm E Am | F Dm E*2', pat: 'a2', bpm: 66, kapo: 0, ex: 1 },
@@ -553,7 +555,7 @@ G.screens.songed = function (p) {
 <div id="sterr" class="err"></div>
 <div class="row3"><label>Desen<select id="sp">${pats}</select></label><label>Tempo<input id="sb" type="number" min="40" max="160" value="${s.bpm}"></label><label>Kapo<input id="sk" type="number" min="0" max="9" value="${s.kapo || 0}"></label></div>
 <div class="row g"><button class="btn" data-a="savesong" data-id="${s.id || ''}">Kaydet</button>${s.id ? `<button class="btn link danger" data-a="delsong" data-id="${s.id}">Sil</button>` : ''}</div></div>
-<p class="muted">Desteklenen akorlar: kütüphanedekiler ve her kökte majör, m, 7, m7, maj7 (barre olarak). Kapo yazarsan şekiller aynı kalır, ses kapo kadar yukarıda çalar.</p>` };
+<p class="muted">Desteklenen akorlar: kütüphanedekiler ve her kökte majör, m, 7, m7, maj7, sus2, sus4, dim, m7b5. Kapo yazarsan şekiller aynı kalır, ses kapo kadar yukarıda çalar.</p>` };
 };
 G.actions.savesong = d => {
   const name = ($('#sn').value || '').trim() || 'Adsız şarkı', txt = $('#st').value; const r = parseBars(txt);
