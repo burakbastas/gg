@@ -589,9 +589,10 @@ const IDB = {
 };
 G.IDB = IDB;
 // ---------- sözler (canlı) ----------
-// Söz metnini kullanıcı yazar (s.ly = { t, from, per }); depoda söz metni yok, yalnızca eserin kalıbı var.
+// Söz metni: kullanıcının yazdığı (s.ly = { t, from, per }) ya da eserle gelen (LYMAP[id].t)
 // at: kıtanın satırı → başladığı ölçü; sy: hecelerin ölçü içindeki yeri (0–1)
-const LYMAP = { k11: { bars: 24, lines: 4, len: 2, at: [[0, 8], [1, 10], [0, 12], [1, 14], [2, 16], [3, 18], [2, 20], [3, 22]], sy: [0.2, 0.3, 0.5, 0.7] } };
+const LYMAP = { k11: { bars: 24, lines: 4, len: 2, at: [[0, 8], [1, 10], [0, 12], [1, 14], [2, 16], [3, 18], [2, 20], [3, 22]], sy: [0.2, 0.3, 0.5, 0.7],
+  t: 'Aman cana beni şad et\nTerahhum eyle imdad et\nDilersen terk-i kast eyle\nBana sen kıyma azad et\n\nFirakınla perişanım\nSana olsun feda canım\nGeçip cevr-ü sitemden gel\nMürüvvet eyle insaf et\n\nHayalinle gece gündüz\nDü çeşmim çağlayıp durdu\nBenim canım a sultanım\nBeni bir sözle dilşad et' } };
 // Türkçe hece: her ünlü bir hece, hemen önündeki ünsüz onunla gider
 function heceler(w) {
   const V = /[aeıioöuüâîû]/i, L = /\p{L}/u, ch = [...w], cut = []; let first = true;
@@ -606,8 +607,8 @@ const lyLines = t => String(t || '').split('\n').map(x => x.trim()).filter(Boole
 const lyMap = (s, bars) => { const m = LYMAP[s.id]; return m && m.bars === bars.length ? m : null; };
 // turlar: her tur şarkının baştan sona bir çalınışı; satır = { b, len, t, cells }
 function lyPlan(s, bars, pat) {
-  const L = s.ly ? lyLines(s.ly.t) : []; if (!L.some(Boolean)) return null;
-  const m = lyMap(s, bars), N = bars.length; let at, len, per;
+  const m = lyMap(s, bars), L = lyLines(s.ly ? s.ly.t : (m && m.t) || ''); if (!L.some(Boolean)) return null;
+  const N = bars.length; let at, len, per;
   if (m) { at = m.at; len = m.len; per = m.lines; }
   else { len = Math.max(1, s.ly.per || 2); const f = Math.min(N - 1, Math.max(0, (s.ly.from || 1) - 1)); at = []; for (let b = f; b < N; b += len) at.push([at.length, b]); per = at.length; }
   const sp = splitAt(pat) / toks(pat).length, rounds = [];
@@ -635,7 +636,7 @@ function lyCells(t, b0, n, bars, sy, sp) {
   return out;
 }
 function lyRow(r, bars, cls) {
-  if (r.cells) return `<div class="lyr ${cls || ''}" data-b="${r.b}"><div class="lyt">${r.cells.map((h, i) => `<span class="lys${h.c && (r.cells[i + 1] || {}).c ? ' w' : ''}" data-b="${h.b}" data-p="${h.p}">${h.c ? `<i>${h.c}</i>` : ''}<span>${esc(h.x)}</span></span>${h.end ? ' ' : ''}`).join('')}</div></div>`;
+  if (r.cells) return `<div class="lyr ${cls || ''}" data-b="${r.b}"><div class="lyt">${r.cells.map((h, i) => `<span class="lys${h.c && (r.cells[i + 1] || {}).c ? ' w' : ''}" data-b="${h.b}" data-p="${h.p}">${h.c ? `<i>${h.c}</i>` : ''}<span>${esc(h.x.replace(/(\p{L})-(?=\p{L})/gu, '$1'))}</span></span>${h.end ? ' ' : ''}`).join('')}</div></div>`;
   const ch = bars.slice(r.b, r.b + r.len).map((c, i) => `<i class="lyc" data-b="${r.b + i}">${cnBPlain(c)}</i>`).join('');
   return `<div class="lyr ${r.t ? '' : 'saz'} ${cls || ''}" data-b="${r.b}"><div class="lych">${ch}</div><div class="lyt">${r.t ? esc(r.t) : 'Saz'}</div></div>`;
 }
@@ -665,7 +666,7 @@ G.actions.lyv = d => { const P = PSTATE; if (!P || !P.ly) return; P.lyv = +d.v -
 G.actions.lyed = d => {
   const s = S.songs.find(x => x.id === d.id), ly = s.ly || {}, m = lyMap(s, parseBars(s.txt).bars);
   G.modal(`<h3>Sözler</h3><p class="muted">${m ? `Sözleri yaz ya da yapıştır: her mısra bir satır, her kıta ${m.lines} satır. Tekrarları yazma; heceler ölçülere ve akorlara kendiliğinden yerleşir.` : 'Her satır aşağıda seçtiğin kadar ölçü sürer ve sırayla akar. Sözsüz yer için satıra yalnızca <code>-</code> yaz. Şarkı bitince kalan satırlar başa dönüldüğünde devam eder.'}</p>
-<label>Sözler<textarea id="lyt" rows="9" class="lyta" autocapitalize="off" spellcheck="false">${esc(ly.t || '')}</textarea></label>
+<label>Sözler<textarea id="lyt" rows="9" class="lyta" autocapitalize="off" spellcheck="false">${esc(ly.t || (m && m.t) || '')}</textarea></label>
 ${m ? '' : `<div class="row3 ly2"><label>Sözler kaçıncı ölçüde başlıyor<input id="lyf" type="number" min="1" max="99" value="${ly.from || 1}"></label><label>Bir satır kaç ölçü<input id="lyp" type="number" min="1" max="8" value="${ly.per || 2}"></label></div>`}
 <p class="muted">Sözler yalnızca bu cihazda ve indirdiğin yedekte durur.</p><button class="btn full" data-a="lysave" data-id="${s.id}">Kaydet</button>`);
 };

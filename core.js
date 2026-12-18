@@ -1,8 +1,9 @@
 (function () {
 'use strict';
 const G = window.G = { screens: {}, actions: {}, tracks: {}, ui: { tseg: 'armoni' } };
-G.VERSION = 23;
+G.VERSION = 24;
 G.CHANGES = [
+  [24, '18 Aralık 2026', '“Amân cânâ beni şâd et” artık sözleriyle geliyor: üç kıta, her hece notadaki yerinde, akor değiştiği hecenin üstünde yazıyor. Parça her baştan çalışta bir sonraki kıtaya geçer.'],
   [23, '17 Aralık 2026', 'Şarkılara söz ekleyebilirsin: “Sözleri ekle”ye yapıştır, çalarken sözler akorlarla birlikte aksın; sahne görünümünde de görünür. “Amân cânâ beni şâd et”te heceler ölçülere kendiliğinden yerleşir, akor değişeceği hecenin üstünde yazar.'],
   [22, '17 Aralık 2026', 'Yeni sayfa: Tüm akorlar (Pop → Akorlar). Majör ve minör akorların hepsi tek ekranda; yedili, sus ve eksik akorlar da her kökte var. Akorlara dokunarak kendi sıralamanı yap, sürükleyerek yerlerini değiştir, kaydet, arpejle ya da ritimle çal ve başka tona taşı.'],
   [21, '17 Aralık 2026', 'Arpejle eserlere Fehmi Tokay’ın Bûselik şarkısı “Amân cânâ beni şâd et” akorlarıyla eklendi. Yeni curcuna (10/8) arpej deseni var; sayım da 3+2+2+3 sayıyor. Şarkılarda artık bir ölçüye iki akor yazılabiliyor: E7-Am.'],
